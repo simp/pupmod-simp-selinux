@@ -1,0 +1,61 @@
+# @summary Translate one `selinux::login_resources` entry into `vox_selinux::login`
+#
+# @api private
+#
+# @param options
+#   The entry's options. See `Selinux::LoginResource`.
+#
+# @param login
+#   The Linux user, or `%`-prefixed group, to map.
+#
+define selinux::login (
+  Selinux::LoginResource $options = {},
+  String[1]              $login   = $title,
+) {
+  assert_private()
+
+  if $options['seuser'] =~ NotUndef and $options['selinux_user'] =~ NotUndef {
+    fail("selinux::login_resources['${login}']: set only one of 'seuser' (deprecated) and 'selinux_user'")
+  }
+  if $options['mls_range'] =~ NotUndef and $options['selinux_mlsrange'] =~ NotUndef {
+    fail("selinux::login_resources['${login}']: set only one of 'mls_range' (deprecated) and 'selinux_mlsrange'")
+  }
+
+  if $options['seuser'] =~ NotUndef {
+    deprecation('selinux::login_resources seuser', "selinux::login_resources['${login}']: 'seuser' is deprecated, use 'selinux_user', or declare vox_selinux::login directly", false)
+  }
+  if $options['mls_range'] =~ NotUndef {
+    deprecation('selinux::login_resources mls_range', "selinux::login_resources['${login}']: 'mls_range' is deprecated, use 'selinux_mlsrange', or declare vox_selinux::login directly", false)
+  }
+
+  $_ensure = pick($options['ensure'], 'present')
+  $_selinux_user = $options['selinux_user'].lest || { $options['seuser'] }
+  $_selinux_mlsrange = $options['selinux_mlsrange'].lest || { $options['mls_range'] }
+
+  # Preserve the refusal of the selinux_login type this module used to ship
+  if $_ensure == 'absent' and $login in ['__default__', 'root'] and !$options['force'] {
+    fail("selinux::login_resources['${login}']: refusing to remove potentially unsafe entry '${login}'. Set 'force' to true to override")
+  }
+
+  if $_ensure == 'present' and $_selinux_user =~ Undef {
+    fail("selinux::login_resources['${login}']: 'selinux_user' is required")
+  }
+
+  vox_selinux::login { "selinux::login ${login}":
+    ensure             => $_ensure,
+    selinux_login_name => $login,
+    # vox_selinux::login requires a user even for removal, where it is unused
+    selinux_user       => pick($_selinux_user, 'user_u'),
+    selinux_mlsrange   => $_selinux_mlsrange,
+  }
+
+  # Changing these mappings is cause to relabel everything at the next boot
+  if $login in ['__default__', 'root'] {
+    exec { "selinux::login ${login} autorelabel":
+      command     => 'touch /.autorelabel',
+      path        => ['/usr/bin', '/bin'],
+      refreshonly => true,
+      subscribe   => Vox_selinux::Login["selinux::login ${login}"],
+    }
+  }
+}

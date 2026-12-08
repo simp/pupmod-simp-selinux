@@ -1,6 +1,6 @@
 {
   "name": "simp-selinux",
-  "version": "4.1.0",
+  "version": "5.0.0",
   "author": "SIMP Team",
   "summary": "manages the SELinux system state",
   "license": "Apache-2.0",
@@ -23,7 +23,7 @@
     },
     {
       "name": "simp/vox_selinux",
-      "version_requirement": ">= 3.1.0 < 7.0.0"
+      "version_requirement": ">= 6.0.0 < 7.0.0"
     }
   ],
   "simp": {

@@ -11,13 +11,19 @@
 * [`selinux::install`](#selinux--install): Install selinux-related packages not managed by vox_selinux
 * [`selinux::service`](#selinux--service): Ensures mcstrans and restorecond services managed
 
+### Defined types
+
+#### Private Defined types
+
+* `selinux::login`: Translate one `selinux::login_resources` entry into `vox_selinux::login`
+
 ### Resource types
 
-* [`selinux_login`](#selinux_login): Manage SELinux login mapping configuration  NOTE: You may need to run `restorecon -RF` on any user home directories that have their default c
 * [`selinux_state`](#selinux_state): Toggle the enforcement of selinux
 
 ### Data types
 
+* [`Selinux::LoginResource`](#Selinux--LoginResource): Options for one entry of `selinux::login_resources`  `selinux_user` and `selinux_mlsrange` match the parameters of `vox_selinux::login`. `seu
 * [`Selinux::State`](#Selinux--State): Types of selinux enforcement
 
 ## Classes
@@ -55,10 +61,28 @@ Default value: `simplib::lookup('simp_options::package_ensure', { 'default_value
 
 ##### <a name="-selinux--login_resources"></a>`login_resources`
 
-Data type: `Optional[Hash]`
+Data type: `Optional[Hash[String[1], Selinux::LoginResource]]`
 
-A hash of resources that should be created on the system as expected by
-`create_resources()` called on the `selinux_login` type
+SELinux login mappings to manage, keyed by Linux user or `%`-prefixed
+group. Each entry is declared as a `vox_selinux::login` resource; see
+`Selinux::LoginResource` for its options:
+
+* `ensure`: `present` (the default) or `absent`
+* `selinux_user`: the SELinux user to map to; required unless `absent`
+* `selinux_mlsrange`: the MLS range; the SELinux user's default range if
+  unset. Use the untranslated form (`s0-s0:c0.c1023`, not
+  `SystemLow-SystemHigh`), since `vox_selinux` compares the raw value.
+* `force`: allow removing the `__default__` or `root` mapping
+
+The `seuser` and `mls_range` keys of this module's former `selinux_login`
+type are deprecated. They still work, with a warning, and are translated
+to `selinux_user` and `selinux_mlsrange`. New code should declare
+`vox_selinux::login` directly.
+
+Changing the `__default__` or `root` mapping requests a relabel at the
+next boot (`/.autorelabel`).
+
+Entries are only managed while SELinux is not disabled.
 
 A deep merge strategy is used when performing APL lookups on this value by
 default.
@@ -67,13 +91,11 @@ default.
   ---
   selinux::login_resources:
     "__default__":
-      seuser: user_u
-      mls_range: s0
+      selinux_user: user_u
+      selinux_mlsrange: s0
     "%admins":
-      seuser: staff_u
-      # This only works if you enable mcstransd
-      # using selinux::manage_mcstrans_service: true
-      mls_range: "SystemLow-SystemHigh"
+      selinux_user: staff_u
+      selinux_mlsrange: "s0-s0:c0.c1023"
 
 Default value: `undef`
 
@@ -247,67 +269,6 @@ Ensures mcstrans and restorecond services managed
 
 ## Resource types
 
-### <a name="selinux_login"></a>`selinux_login`
-
-Manage SELinux login mapping configuration
-
-NOTE: You may need to run `restorecon -RF` on any user home directories that
-have their default contexts updated. This is particularly important for the
-`__default__` login entry but cannot be automated given the potential load
-and unintended system consequences.
-
-#### Properties
-
-The following properties are available in the `selinux_login` type.
-
-##### `ensure`
-
-Valid values: `present`, `absent`
-
-The basic property that the resource should be in.
-
-Default value: `present`
-
-##### `mls_range`
-
-Valid values: `%r{^.+$}`
-
-The Multi-Level Security range to be applied to the login
-
-##### `seuser`
-
-Valid values: `%r{^.+$}`
-
-The SELinux user to which the login should be mapped.
-You can get a list by running `semanage user -l`
-
-#### Parameters
-
-The following parameters are available in the `selinux_login` type.
-
-* [`force`](#-selinux_login--force)
-* [`name`](#-selinux_login--name)
-* [`provider`](#-selinux_login--provider)
-
-##### <a name="-selinux_login--force"></a>`force`
-
-Valid values: `true`, `false`, `yes`, `no`
-
-Force the modification of potentially unsafe logins such as "root" and "__default__"
-
-Default value: `false`
-
-##### <a name="-selinux_login--name"></a>`name`
-
-namevar
-
-The user or group name to be managed. Groups must be prefixed with a "%"
-
-##### <a name="-selinux_login--provider"></a>`provider`
-
-The specific backend to use for this `selinux_login` resource. You will seldom need to specify this --- Puppet will
-usually discover the appropriate provider for your platform.
-
 ### <a name="selinux_state"></a>`selinux_state`
 
 Toggle the enforcement of selinux
@@ -354,6 +315,28 @@ The specific backend to use for this `selinux_state` resource. You will seldom n
 usually discover the appropriate provider for your platform.
 
 ## Data types
+
+### <a name="Selinux--LoginResource"></a>`Selinux::LoginResource`
+
+Options for one entry of `selinux::login_resources`
+
+`selinux_user` and `selinux_mlsrange` match the parameters of
+`vox_selinux::login`. `seuser` and `mls_range` are their deprecated
+spellings from the `selinux_login` type that this module used to ship.
+`force` allows removing the `__default__` and `root` mappings.
+
+Alias of
+
+```puppet
+Struct[{
+  Optional['ensure']           => Enum['present', 'absent'],
+  Optional['selinux_user']     => String[1],
+  Optional['selinux_mlsrange'] => String[1],
+  Optional['seuser']           => String[1],
+  Optional['mls_range']        => String[1],
+  Optional['force']            => Boolean,
+}]
+```
 
 ### <a name="Selinux--State"></a>`Selinux::State`
 

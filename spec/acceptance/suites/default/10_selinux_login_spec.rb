@@ -10,8 +10,8 @@ describe 'selinux_login' do
         ---
         selinux::login_resources:
           "__default__":
-            seuser: #{login_context}
-            mls_range: "s0-s0:c0.c1023"
+            selinux_user: #{login_context}
+            selinux_mlsrange: "s0-s0:c0.c1023"
       EOM
     end
 
@@ -21,12 +21,13 @@ describe 'selinux_login' do
       EOM
     end
 
-    let(:alt_manifest) do
+    let(:legacy_hieradata) do
       <<~EOM
-        selinux_login{ '__default__':
-          seuser    => '#{login_context}',
-          mls_range => 'SystemLow-SystemHigh',
-        }
+        ---
+        selinux::login_resources:
+          "__default__":
+            seuser: #{login_context}
+            mls_range: "s0-s0:c0.c1023"
       EOM
     end
 
@@ -40,18 +41,16 @@ describe 'selinux_login' do
         apply_manifest_on(host, manifest, catch_changes: true)
       end
 
-      it 'is idempotent with the translated :mls_range' do
-        apply_manifest_on(host, alt_manifest, catch_changes: true)
+      it 'is idempotent with the deprecated keys' do
+        set_hieradata_on(host, legacy_hieradata)
+        apply_manifest_on(host, manifest, catch_changes: true)
+        set_hieradata_on(host, hieradata)
       end
 
       context 'after reboot' do
         it 'is idempotent' do
           host.reboot
           apply_manifest_on(host, manifest, catch_changes: true)
-        end
-
-        it 'is idempotent with the translated :mls_range' do
-          apply_manifest_on(host, alt_manifest, catch_changes: true)
         end
 
         it 'changes the default login context' do

@@ -9,7 +9,8 @@ Enterprise Linux systems. It writes `/etc/selinux/config`, drives the live and
 post-reboot enforcement state through a custom `selinux_state` type, optionally
 pins the SELinux kernel boot parameters, installs the supporting userspace
 packages (`checkpolicy`, and optionally `mcstrans` / `restorecond`), manages the
-`mcstrans` and `restorecond` services, and can create `selinux_login` mappings.
+`mcstrans` and `restorecond` services, and can create SELinux login mappings
+through `vox_selinux::login`.
 The heavy lifting of the SELinux policy itself is delegated to the
 `simp/vox_selinux` module, which this class always `contain`s.
 
@@ -23,8 +24,8 @@ the config class emits a `reboot_notify` whenever the state resource changes
 
 The module has four classes — `selinux` (public entry), and the private
 `selinux::install`, `selinux::config`, `selinux::service` — plus a custom
-`Selinux::State` data type and two Ruby types/providers (`selinux_state`,
-`selinux_login`).
+`Selinux::State` and `Selinux::LoginResource` data types, the private
+`selinux::login` define, and the `selinux_state` Ruby type/provider.
 
 - **`selinux` (`manifests/init.pp`)** — Public entry class (consumers
   `include 'selinux'`; not `assert_private()`'d). Several parameters have **no
@@ -47,7 +48,8 @@ The module has four classes — `selinux` (public entry), and the private
     (`init.pp`).
   - `$mode` (`Enum['targeted','mls']`, default `'targeted'`) — the docstring
     warns `mls` can render a system inoperable (`init.pp`).
-  - `$login_resources` (`Optional[Hash]`, default `undef`).
+  - `$login_resources` (`Optional[Hash[String[1], Selinux::LoginResource]]`,
+    default `undef`).
 
   Control flow and resources:
   - `$state` selector (`init.pp`) normalises the `Boolean`/enum `$ensure`
@@ -56,9 +58,15 @@ The module has four classes — `selinux` (public entry), and the private
   - `contain`s `selinux::install`, `selinux::config`, `selinux::service`, and
     `vox_selinux` (`init.pp`), with ordering
     `install -> config ~> service` (`init.pp`).
-  - **`selinux_login` creation** (`init.pp`): only when `$login_resources`
-    is set **and** the fact `os.selinux.current_mode` is present and not
-    `disabled`, it `create_resources('selinux_login', $login_resources)`.
+  - **Login mappings** (`init.pp`): only when `$login_resources` is set
+    **and** the fact `os.selinux.current_mode` is present and not `disabled`,
+    it declares a private `selinux::login` (`manifests/login.pp`) per entry.
+    That define translates the deprecated `seuser`/`mls_range` keys to
+    `selinux_user`/`selinux_mlsrange` (with a `deprecation()` warning) and
+    declares `vox_selinux::login`, plus a refreshonly `/.autorelabel` exec
+    for `__default__` and `root`. This module must not ship its own
+    `selinux_login` type: `simp/vox_selinux` 6.x defines one, and
+    pluginsync would let one overwrite the other on agents.
 
 - **`selinux::install` (`manifests/install.pp`)** — its own parameters
   re-derive from the parent via `pick(getvar('selinux::manage_utils_package'), true)`
@@ -108,7 +116,7 @@ The module has four classes — `selinux` (public entry), and the private
   resource and every `kernel_parameter` notify `reboot_notify { 'selinux' }`
   (`config.pp`). This is why the module cannot flip enforcement purely in a
   single `puppet apply`.
-- **`selinux_login` resources are silently skipped** unless the
+- **Login mappings are silently skipped** unless the
   `os.selinux.current_mode` fact is present and not `disabled` (`init.pp`) —
   you cannot create login mappings on a host where SELinux is off.
 - **The hidepid drop-in is systemd-only and doubly-guarded.** It fires only when
@@ -147,13 +155,13 @@ module-level `selinux::package_ensure` override on top.
 
 Module dependencies (from `metadata.json`):
 
-- `puppetlabs/stdlib` `>= 8.0.0 < 10.0.0` (provides `ensure_packages()`,
+- `puppetlabs/stdlib` `>= 9.0.0 < 11.0.0` (provides `ensure_packages()`,
   `member()`)
-- `simp/simplib` `>= 4.9.0 < 5.0.0` (provides `simplib::lookup`,
+- `simp/simplib` `>= 4.9.0 < 8.0.0` (provides `simplib::lookup`,
   `simplib::assert_optional_dependency`, `reboot_notify`, `kernel_parameter`,
   and the `simplib__mountpoints` fact)
-- `simp/vox_selinux` `>= 3.1.0 < 4.0.0` (the SELinux policy module this class
-  `contain`s)
+- `simp/vox_selinux` `>= 6.0.0 < 7.0.0` (the SELinux policy module this class
+  `contain`s, and `vox_selinux::login` for the login mappings)
 
 Optional dependency (from `metadata.json` `simp.optional_dependencies`):
 
@@ -172,7 +180,9 @@ OracleLinux 8/9/10; Rocky 8/9/10; AlmaLinux 8/9/10.
 ## Repository layout
 
 - `manifests/init.pp` — the public `selinux` class; parameters, `$state`
-  normalisation, `contain` ordering, `selinux_login` creation.
+  normalisation, `contain` ordering, login mappings.
+- `manifests/login.pp` — private `selinux::login`; translates one
+  `login_resources` entry onto `vox_selinux::login`.
 - `manifests/install.pp` — `selinux::install`; the utils / mcstrans /
   restorecond packages.
 - `manifests/config.pp` — `selinux::config` (private); `/etc/selinux/config`,
@@ -181,10 +191,10 @@ OracleLinux 8/9/10; Rocky 8/9/10; AlmaLinux 8/9/10.
   services and the hidepid systemd drop-in.
 - `types/state.pp` — the `Selinux::State` data type
   (`Variant[Boolean, Enum['enforcing','permissive','disabled']]`).
+- `types/loginresource.pp` — the `Selinux::LoginResource` options Struct for
+  `login_resources` entries.
 - `lib/puppet/type/selinux_state.rb`, `lib/puppet/provider/selinux_state/selinux_state.rb`
   — custom type/provider driving the live + persistent SELinux state.
-- `lib/puppet/type/selinux_login.rb`, `lib/puppet/provider/selinux_login/semanage.rb`
-  — custom type/provider for SELinux login mappings via `semanage`.
 - `templates/etc/selinux/config.epp` — the `/etc/selinux/config` template
   (`SELINUX=` / `SELINUXTYPE=`).
 - `data/common.yaml` — default toggles and the `login_resources` deep-merge
@@ -223,7 +233,7 @@ bundle exec rake spec
 bundle exec rspec spec/classes/init_spec.rb
 
 # Run the type/provider unit specs
-bundle exec rspec spec/unit/puppet/type/selinux_login_spec.rb
+bundle exec rspec spec/unit/puppet
 
 # Puppet lint
 bundle exec rake lint

@@ -14,6 +14,8 @@
 * [Setup](#setup)
   * [What selinux affects](#what-selinux-affects)
 * [Usage](#usage)
+  * [SELinux login mappings](#selinux-login-mappings)
+* [Breaking changes in 5.0.0](#breaking-changes-in-500)
 * [Reference](#reference)
 * [Limitations](#limitations)
 * [Development](#development)
@@ -39,10 +41,49 @@ Manages the following:
 * SELinux-related services
     * `mcstrans`
     * `restorecond`
+* SELinux login mappings listed in `selinux::login_resources`, through
+  `vox_selinux::login`
 
 ## Usage
 
     include 'selinux'
+
+### SELinux login mappings
+
+`selinux::login_resources` declares a `vox_selinux::login` resource for each
+entry:
+
+```yaml
+selinux::login_resources:
+  "%admins":
+    selinux_user: staff_u
+    selinux_mlsrange: "s0-s0:c0.c1023"
+```
+
+New code can declare `vox_selinux::login` directly instead.
+
+## Breaking changes in 5.0.0
+
+* The `selinux_login` type and provider are gone. `simp/vox_selinux` 6.x ships
+  its own `selinux_login` type with different properties, and the two could
+  not coexist. Replace `selinux_login` resources with `vox_selinux::login`:
+
+  ```puppet
+  vox_selinux::login { 'admins':
+    selinux_login_name => '%admins',
+    selinux_user       => 'staff_u',
+    selinux_mlsrange   => 's0-s0:c0.c1023',
+  }
+  ```
+
+* In `selinux::login_resources`, `seuser` and `mls_range` are deprecated in
+  favor of `selinux_user` and `selinux_mlsrange`. They still work, with a
+  warning.
+* Every present entry must set an SELinux user; an entry that only changed
+  the MLS range of an existing mapping now fails to compile.
+* MLS ranges must be written untranslated (`s0-s0:c0.c1023`), not as
+  `mcstrans` names (`SystemLow-SystemHigh`), or the mapping is changed on
+  every run.
 
 ## Reference
 
