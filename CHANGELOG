@@ -28,7 +28,13 @@
   with `kernel_enforce`) with an unlabeled filesystem, which stops systemd
   from starting. It now boots in permissive mode first, with a relabel
   requested whatever `autorelabel` is set to, and the next run after that
-  boot switches it to enforcing
+  boot switches it to enforcing. Set the new `selinux::permissive_first_boot`
+  to `false` to keep writing the target state directly, for example in image
+  builds
+- `selinux_state` has a new `relabel_on_enable` parameter, default `true`,
+  which requests a relabel whenever SELinux is enabled from the disabled
+  state, whatever `autorelabel` is set to. `/.autorelabel` is no longer
+  touched when it already exists
 
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 4.1.0
 - Add support for OpenVox 9

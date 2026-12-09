@@ -12,6 +12,11 @@ Puppet::Type.type(:selinux_state).provide(:selinux_state) do
     on_cases.include?(should) && off_cases.include?(self.ensure)
   end
 
+  # Leaving the disabled state always needs a relabel
+  def enabling?(should)
+    self.ensure == 'disabled' && ['enforcing', 'permissive', 'true'].include?(should)
+  end
+
   def ensure
     return 'disabled' if String(Facter.value(:selinux)) == 'false'
     Facter.value(:selinux_current_mode).downcase
@@ -29,8 +34,12 @@ Puppet::Type.type(:selinux_state).provide(:selinux_state) do
       end
     end
 
-    # If we're going from off to on, we should touch /.autorelabel
-    return unless resource[:autorelabel] && relabel?(String(should))
+    should = String(should)
+    return unless (resource[:relabel_on_enable] && enabling?(should)) || (resource[:autorelabel] && relabel?(should))
+
+    # Already requested, e.g. on an earlier run while SELinux stays disabled
+    return if File.exist?('/.autorelabel')
+
     touch '/.autorelabel'
   end
 end

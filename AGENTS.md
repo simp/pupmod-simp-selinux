@@ -40,8 +40,12 @@ The module has four classes — `selinux` (public entry), and the private
     `Boolean` or one of `enforcing` / `permissive` / `disabled`.
   - `$kernel_enforce` (`Boolean`, default `false`) — whether to also pin the
     SELinux kernel boot parameters.
-  - `$autorelabel` (`Boolean`, default `false`) — relabel the filesystem on the
-    next boot.
+  - `$autorelabel` (`Boolean`, default `false`) — also request a relabel on
+    the permissive → enforcing transition.
+  - `$permissive_first_boot` (`Boolean`, default `true`) — when enabling
+    SELinux on a host where it is disabled, boot permissive with a forced
+    relabel before switching to enforcing (see `selinux::config` below).
+    `false` writes the target state directly (image builds).
   - `$manage_utils_package` (`Boolean`, default `true`).
   - `$package_ensure` (`String`) — defaults to
     `simplib::lookup('simp_options::package_ensure', { 'default_value' => 'present' })`
@@ -79,15 +83,22 @@ The module has four classes — `selinux` (public entry), and the private
 
 - **`selinux::config` (`manifests/config.pp`)** — `assert_private()`.
   Declares `reboot_notify { 'selinux' }` (`config.pp`) and the
-  `selinux_state { 'set_selinux_state' }` resource carrying `$selinux::ensure` /
-  `$selinux::autorelabel`, notifying the reboot (`config.pp`). Computes
-  `$_enabling` / `$_disabling` booleans from the live `os.selinux.enabled` fact
-  vs. the desired `$state` (`config.pp`). When `$kernel_enforce`
+  `selinux_state { 'set_selinux_state' }` resource carrying `$selinux::ensure`,
+  `$selinux::autorelabel` and `relabel_on_enable => $selinux::permissive_first_boot`,
+  notifying the reboot (`config.pp`). Computes `$_enabling` (SELinux disabled
+  per the live `os.selinux.enabled` fact, the target enables it, and
+  `$permissive_first_boot`) and from it `$_boot_state`: `'permissive'` while
+  enabling, otherwise `$state`. An unlabeled filesystem can't boot enforcing
+  (systemd fails to start), so the first boot is permissive and the next run,
+  once SELinux reports enabled, writes `enforcing`. When `$kernel_enforce`
   (`config.pp`): sets `kernel_parameter { 'selinux' }` to `'0'` when
-  disabled, else `'1'`, plus `kernel_parameter { 'enforcing' }` = `'0'` for
-  permissive / `'1'` otherwise — each notifying the reboot. Finally writes
-  `file { '/etc/selinux/config' }` (mode `0644`) from the EPP template
-  `selinux/etc/selinux/config` with `state` and `mode` (`config.pp`).
+  disabled, else `'1'`, plus `kernel_parameter { 'enforcing' }` = `'1'` only
+  when `$_boot_state` is `enforcing` — each notifying the reboot. Finally
+  writes `file { '/etc/selinux/config' }` (mode `0644`) from the EPP template
+  `selinux/etc/selinux/config` with `$_boot_state` and `mode` (`config.pp`).
+  The forced relabel itself lives in the `selinux_state` provider
+  (`relabel_on_enable`: touch `/.autorelabel` when leaving `disabled`, only if
+  it isn't already there).
 
 - **`selinux::service` (`manifests/service.pp`)** — `assert_private()`.
   Chooses `$_aux_service_ensure`: `'stopped'` when the desired state is

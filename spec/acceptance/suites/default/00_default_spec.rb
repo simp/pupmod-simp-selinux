@@ -151,6 +151,9 @@ describe 'selinux class' do
         expect(status.output).to include('Enforcing')
       end
 
+      # No converging run first: /etc/selinux/config was labeled by the relabel
+      # during the permissive boot, and rewritten with SELinux enabled in the
+      # enforcing run, so its context is already what Puppet expects.
       it 'is idempotent' do
         apply_manifest_on(host, manifest, catch_changes: true)
       end

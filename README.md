@@ -62,6 +62,11 @@ module:
 2. after the reboot (and the relabel's own reboot), switches the host to
    `enforcing` on the next Puppet run, if `selinux::ensure` asks for it.
 
+Facter reports SELinux disabled in most image builds and containers, so images
+built with this module also get `SELINUX=permissive` and `/.autorelabel`. If
+your image tooling labels the filesystem itself, set
+`selinux::permissive_first_boot: false` to write the target state directly.
+
 ### SELinux login mappings
 
 `selinux::login_resources` declares a `vox_selinux::login` resource for each

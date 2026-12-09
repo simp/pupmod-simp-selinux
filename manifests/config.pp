@@ -7,9 +7,14 @@ class selinux::config {
 
   # A host that boots with SELinux disabled has an unlabeled filesystem. Booting
   # it straight into enforcing mode stops systemd from starting, so enable
-  # SELinux in permissive mode first, with a mandatory relabel. Once the host
-  # reports SELinux enabled, the next run moves it to enforcing.
-  $_enabling = !$facts['os']['selinux']['enabled'] and $selinux::state in ['enforcing', 'permissive']
+  # SELinux in permissive mode first; selinux_state requests the relabel
+  # (relabel_on_enable). Once the host reports SELinux enabled, the next run
+  # moves it to enforcing.
+  $_enabling = (
+    $selinux::permissive_first_boot
+    and !$facts['os']['selinux']['enabled']
+    and $selinux::state in ['enforcing', 'permissive']
+  )
 
   $_boot_state = $_enabling ? {
     true    => 'permissive',
@@ -17,9 +22,10 @@ class selinux::config {
   }
 
   selinux_state { 'set_selinux_state':
-    ensure      => $selinux::ensure,
-    autorelabel => $selinux::autorelabel or $_enabling,
-    notify      => Reboot_notify['selinux']
+    ensure            => $selinux::ensure,
+    autorelabel       => $selinux::autorelabel,
+    relabel_on_enable => $selinux::permissive_first_boot,
+    notify            => Reboot_notify['selinux']
   }
 
   if $selinux::kernel_enforce {
@@ -35,17 +41,9 @@ class selinux::config {
         notify => Reboot_notify['selinux']
       }
 
-      if $_boot_state == 'permissive' {
-        kernel_parameter { 'enforcing':
-          value  => '0',
-          notify => Reboot_notify['selinux']
-        }
-      }
-      else {
-        kernel_parameter { 'enforcing':
-          value  => '1',
-          notify => Reboot_notify['selinux']
-        }
+      kernel_parameter { 'enforcing':
+        value  => bool2str($_boot_state == 'enforcing', '1', '0'),
+        notify => Reboot_notify['selinux']
       }
     }
   }

@@ -44,6 +44,7 @@ The following parameters are available in the `selinux` class:
 * [`ensure`](#-selinux--ensure)
 * [`mode`](#-selinux--mode)
 * [`autorelabel`](#-selinux--autorelabel)
+* [`permissive_first_boot`](#-selinux--permissive_first_boot)
 * [`manage_utils_package`](#-selinux--manage_utils_package)
 * [`manage_mcstrans_package`](#-selinux--manage_mcstrans_package)
 * [`manage_mcstrans_service`](#-selinux--manage_mcstrans_service)
@@ -80,15 +81,30 @@ Default value: `'targeted'`
 
 Data type: `Boolean`
 
-Automatically relabel the filesystem if needed
-
-When SELinux is disabled on the running system and `ensure` enables it,
-a relabel is always requested, whatever this is set to, and the host is
-set to boot in permissive mode first. Booting an unlabeled filesystem in
-enforcing mode leaves the host unable to start. Once the host reports
-SELinux enabled, the next run switches it to `enforcing`.
+Also request a relabel (`/.autorelabel`) when switching from permissive to
+enforcing. Enabling SELinux from the disabled state always requests one
+unless `permissive_first_boot` is `false`; see that parameter.
 
 Default value: `false`
+
+##### <a name="-selinux--permissive_first_boot"></a>`permissive_first_boot`
+
+Data type: `Boolean`
+
+When SELinux is disabled on the running system and `ensure` enables it,
+boot in permissive mode first (`SELINUX=permissive`, and `enforcing=0`
+with `kernel_enforce`) and request a relabel, whatever `autorelabel` is set
+to. Booting an unlabeled filesystem in enforcing mode leaves the host
+unable to start. Once the host reports SELinux enabled, the next run
+switches it to `enforcing`.
+
+Set to `false` to write the target state directly with no forced relabel,
+for example in an image build whose tooling labels the filesystem itself.
+Facter reports SELinux disabled in most image builds and containers, so
+with the default those images ship with `SELINUX=permissive` and
+`/.autorelabel`.
+
+Default value: `true`
 
 ##### <a name="-selinux--manage_utils_package"></a>`manage_utils_package`
 
@@ -310,14 +326,15 @@ The following parameters are available in the `selinux_state` type.
 * [`autorelabel`](#-selinux_state--autorelabel)
 * [`name`](#-selinux_state--name)
 * [`provider`](#-selinux_state--provider)
+* [`relabel_on_enable`](#-selinux_state--relabel_on_enable)
 
 ##### <a name="-selinux_state--autorelabel"></a>`autorelabel`
 
 Valid values: `true`, `false`, `yes`, `no`
 
-Automatically determine if the filesystem needs to be relabeled.
-  Enforcing > Permissive > Disabled
-Going to the right requires relabeling.
+Request a relabel (/.autorelabel) on every transition to a more
+restrictive state: disabled to permissive or enforcing, and permissive
+to enforcing.
 
 Default value: `true`
 
@@ -331,6 +348,16 @@ An arbitrary, but unique, name for the resource.
 
 The specific backend to use for this `selinux_state` resource. You will seldom need to specify this --- Puppet will
 usually discover the appropriate provider for your platform.
+
+##### <a name="-selinux_state--relabel_on_enable"></a>`relabel_on_enable`
+
+Valid values: `true`, `false`, `yes`, `no`
+
+Request a relabel (/.autorelabel) when SELinux is enabled from the
+disabled state, whatever autorelabel is set to. An unlabeled filesystem
+cannot boot in enforcing mode.
+
+Default value: `true`
 
 ## Data types
 

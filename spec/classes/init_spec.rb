@@ -256,7 +256,7 @@ describe 'selinux' do
 
           it { is_expected.to compile.with_all_deps }
           it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
-          it { is_expected.to create_selinux_state('set_selinux_state').with_ensure('enforcing').with_autorelabel(true) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(ensure: 'enforcing', autorelabel: false, relabel_on_enable: true) }
           it { is_expected.not_to create_kernel_parameter('enforcing') }
         end
 
@@ -264,14 +264,29 @@ describe 'selinux' do
           let(:params) { { ensure: 'permissive' } }
 
           it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
-          it { is_expected.to create_selinux_state('set_selinux_state').with_autorelabel(true) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
+        end
+
+        context 'with permissive_first_boot => false' do
+          let(:params) { { ensure: 'enforcing', kernel_enforce: true, permissive_first_boot: false } }
+
+          it { is_expected.to compile.with_all_deps }
+          it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=enforcing$}) }
+          it { is_expected.to create_kernel_parameter('enforcing').with_value('1') }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: false) }
+        end
+
+        context 'with autorelabel => true' do
+          let(:params) { { ensure: 'enforcing', autorelabel: true } }
+
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: true, relabel_on_enable: true) }
         end
 
         context 'with ensure => disabled' do
           let(:params) { { ensure: 'disabled' } }
 
           it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=disabled$}) }
-          it { is_expected.to create_selinux_state('set_selinux_state').with_autorelabel(false) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
         end
       end
 
@@ -281,7 +296,7 @@ describe 'selinux' do
 
         it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=enforcing$}) }
         it { is_expected.to create_kernel_parameter('enforcing').with_value(1) }
-        it { is_expected.to create_selinux_state('set_selinux_state').with_autorelabel(false) }
+        it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
       end
 
       context 'modifying kernel state' do
@@ -388,7 +403,7 @@ describe 'selinux' do
             it { is_expected.to create_kernel_parameter('selinux').with_value(1).that_notifies('Reboot_notify[selinux]') }
             it { is_expected.to create_kernel_parameter('enforcing').with_value(0).that_notifies('Reboot_notify[selinux]') }
             it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
-            it { is_expected.to create_selinux_state('set_selinux_state').with_ensure('enforcing').with_autorelabel(true) }
+            it { is_expected.to create_selinux_state('set_selinux_state').with(ensure: 'enforcing', autorelabel: false, relabel_on_enable: true) }
           end
           context 'ensure -> true' do
             let(:facts) do
@@ -407,7 +422,7 @@ describe 'selinux' do
             it { is_expected.to create_kernel_parameter('selinux').with_value(1).that_notifies('Reboot_notify[selinux]') }
             it { is_expected.to create_kernel_parameter('enforcing').with_value(0).that_notifies('Reboot_notify[selinux]') }
             it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
-            it { is_expected.to create_selinux_state('set_selinux_state').with_autorelabel(true) }
+            it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
           end
           context 'ensure -> permissive' do
             let(:facts) do

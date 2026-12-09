@@ -8,9 +8,17 @@ Puppet::Type.newtype(:selinux_state) do
   end
 
   newparam(:autorelabel, boolean: true, parent: Puppet::Parameter::Boolean) do
-    desc 'Automatically determine if the filesystem needs to be relabeled.
-      Enforcing > Permissive > Disabled
-    Going to the right requires relabeling.'
+    desc 'Request a relabel (/.autorelabel) on every transition to a more
+      restrictive state: disabled to permissive or enforcing, and permissive
+      to enforcing.'
+
+    defaultto 'true'
+  end
+
+  newparam(:relabel_on_enable, boolean: true, parent: Puppet::Parameter::Boolean) do
+    desc 'Request a relabel (/.autorelabel) when SELinux is enabled from the
+      disabled state, whatever autorelabel is set to. An unlabeled filesystem
+      cannot boot in enforcing mode.'
 
     defaultto 'true'
   end

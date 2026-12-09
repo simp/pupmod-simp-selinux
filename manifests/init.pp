@@ -17,13 +17,24 @@
 #   Note, it is quite possible that `mls` will render your system inoperable.
 #   Use this instead of `vox_selinux::type`.
 #
-# @param autorelabel Automatically relabel the filesystem if needed
+# @param autorelabel
+#   Also request a relabel (`/.autorelabel`) when switching from permissive to
+#   enforcing. Enabling SELinux from the disabled state always requests one
+#   unless `permissive_first_boot` is `false`; see that parameter.
 #
+# @param permissive_first_boot
 #   When SELinux is disabled on the running system and `ensure` enables it,
-#   a relabel is always requested, whatever this is set to, and the host is
-#   set to boot in permissive mode first. Booting an unlabeled filesystem in
-#   enforcing mode leaves the host unable to start. Once the host reports
-#   SELinux enabled, the next run switches it to `enforcing`.
+#   boot in permissive mode first (`SELINUX=permissive`, and `enforcing=0`
+#   with `kernel_enforce`) and request a relabel, whatever `autorelabel` is set
+#   to. Booting an unlabeled filesystem in enforcing mode leaves the host
+#   unable to start. Once the host reports SELinux enabled, the next run
+#   switches it to `enforcing`.
+#
+#   Set to `false` to write the target state directly with no forced relabel,
+#   for example in an image build whose tooling labels the filesystem itself.
+#   Facter reports SELinux disabled in most image builds and containers, so
+#   with the default those images ship with `SELINUX=permissive` and
+#   `/.autorelabel`.
 #
 # @param manage_utils_package
 #   If true, ensure policycoreutils-python is installed. This is a supplemental
@@ -104,6 +115,7 @@ class selinux (
   Selinux::State         $ensure                      = 'enforcing',
   Boolean                $kernel_enforce              = false,
   Boolean                $autorelabel                 = false,
+  Boolean                $permissive_first_boot       = true,
   Boolean                $manage_utils_package        = true,
   String                 $package_ensure              = simplib::lookup('simp_options::package_ensure', { 'default_value' => 'present' }),
   Enum['targeted','mls'] $mode                        = 'targeted',
