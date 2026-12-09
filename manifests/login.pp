@@ -51,19 +51,21 @@ define selinux::login (
 
     $_mapping = Vox_selinux::Login["selinux::login ${login}"]
   } elsif $facts['os']['selinux']['enabled'] {
-    # vox_selinux::login requires selinux_user even for removal. Its provider
-    # resets the removal of a mapping the policy defines (`__default__`,
-    # `root`) to `present` once the local entry is gone, and would then apply
-    # that user. Declare the type without one, with vox_selinux::login's
-    # ordering for removal, so nothing is applied.
-    selinux_login { $login:
-      ensure             => 'absent',
-      selinux_login_name => $login,
-      require            => Class['vox_selinux::config'],
-      before             => Anchor['vox_selinux::module pre'],
+    # vox_selinux's selinux_login type can't remove a mapping the policy also
+    # defines (`__default__`, `root`): once the local entry is gone, its
+    # prefetch resets the resource to `present` and applies `selinux_user`,
+    # which vox_selinux::login requires. Remove only the local entry here.
+    $_login = stdlib::shell_escape($login)
+
+    exec { "selinux::login ${login} remove":
+      command => "semanage login -d ${_login}",
+      onlyif  => "semanage login -l -C -n | awk '{ print \$1 }' | grep -qxF -- ${_login}",
+      path    => ['/usr/sbin', '/sbin', '/usr/bin', '/bin'],
+      require => Class['vox_selinux::config'],
+      before  => Anchor['vox_selinux::module pre'],
     }
 
-    $_mapping = Selinux_login[$login]
+    $_mapping = Exec["selinux::login ${login} remove"]
   } else {
     $_mapping = undef
   }

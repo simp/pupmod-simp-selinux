@@ -441,12 +441,12 @@ describe 'selinux' do
           it { is_expected.not_to contain_exec('selinux::login %admins autorelabel') }
 
           it {
-            is_expected.to contain_selinux_login('olduser').with(
-              ensure: 'absent',
-              selinux_login_name: 'olduser',
-              selinux_user: nil,
+            is_expected.to contain_exec('selinux::login olduser remove').with(
+              command: 'semanage login -d olduser',
+              onlyif: "semanage login -l -C -n | awk '{ print $1 }' | grep -qxF -- olduser",
             )
           }
+          it { is_expected.not_to contain_selinux_login('olduser') }
           it { is_expected.not_to contain_vox_selinux__login('selinux::login olduser') }
         end
 
@@ -512,10 +512,10 @@ describe 'selinux' do
           context 'with force' do
             let(:params) { { login_resources: { '__default__' => { 'ensure' => 'absent', 'force' => true } } } }
 
-            it { is_expected.to contain_selinux_login('__default__').with(ensure: 'absent', selinux_user: nil) }
+            it { is_expected.to contain_exec('selinux::login __default__ remove') }
             it {
               is_expected.to contain_exec('selinux::login __default__ autorelabel')
-                .that_subscribes_to('Selinux_login[__default__]')
+                .that_subscribes_to('Exec[selinux::login __default__ remove]')
             }
           end
         end
