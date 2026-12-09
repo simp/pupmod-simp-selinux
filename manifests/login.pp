@@ -14,18 +14,21 @@ define selinux::login (
 ) {
   assert_private()
 
+  # The deprecated keys may come from a different Hiera layer than the new
+  # ones, since login_resources is deep merged, so the new key wins.
   if $options['seuser'] =~ NotUndef and $options['selinux_user'] =~ NotUndef {
-    fail("selinux::login_resources['${login}']: set only one of 'seuser' (deprecated) and 'selinux_user'")
+    warning("selinux::login_resources['${login}']: ignoring deprecated 'seuser' because 'selinux_user' is set")
   }
   if $options['mls_range'] =~ NotUndef and $options['selinux_mlsrange'] =~ NotUndef {
-    fail("selinux::login_resources['${login}']: set only one of 'mls_range' (deprecated) and 'selinux_mlsrange'")
+    warning("selinux::login_resources['${login}']: ignoring deprecated 'mls_range' because 'selinux_mlsrange' is set")
   }
 
+  # deprecation() logs each key once per process, so these don't name a login
   if $options['seuser'] =~ NotUndef {
-    deprecation('selinux::login_resources seuser', "selinux::login_resources['${login}']: 'seuser' is deprecated, use 'selinux_user', or declare vox_selinux::login directly", false)
+    deprecation('selinux::login_resources seuser', "One or more selinux::login_resources entries use 'seuser', which is deprecated. Use 'selinux_user', or declare vox_selinux::login directly", false)
   }
   if $options['mls_range'] =~ NotUndef {
-    deprecation('selinux::login_resources mls_range', "selinux::login_resources['${login}']: 'mls_range' is deprecated, use 'selinux_mlsrange', or declare vox_selinux::login directly", false)
+    deprecation('selinux::login_resources mls_range', "One or more selinux::login_resources entries use 'mls_range', which is deprecated. Use 'selinux_mlsrange', or declare vox_selinux::login directly", false)
   }
 
   $_ensure = pick($options['ensure'], 'present')

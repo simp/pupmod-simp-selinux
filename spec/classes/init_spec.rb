@@ -473,13 +473,28 @@ describe 'selinux' do
           }
         end
 
-        context 'with both seuser and selinux_user' do
+        context 'with both the deprecated and new keys' do
           let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
           let(:params) do
-            { login_resources: { 'vagrant' => { 'seuser' => 'staff_u', 'selinux_user' => 'staff_u' } } }
+            {
+              login_resources: {
+                'vagrant' => {
+                  'seuser'           => 'user_u',
+                  'selinux_user'     => 'staff_u',
+                  'mls_range'        => 's0',
+                  'selinux_mlsrange' => 's0-s0:c0.c1023',
+                },
+              },
+            }
           end
 
-          it { is_expected.to compile.and_raise_error(%r{set only one of 'seuser'}) }
+          it { is_expected.to compile.with_all_deps }
+          it {
+            is_expected.to contain_vox_selinux__login('selinux::login vagrant').with(
+              selinux_user: 'staff_u',
+              selinux_mlsrange: 's0-s0:c0.c1023',
+            )
+          }
         end
 
         context 'without an SELinux user' do

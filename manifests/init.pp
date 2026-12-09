@@ -48,14 +48,16 @@
 #   * `ensure`: `present` (the default) or `absent`
 #   * `selinux_user`: the SELinux user to map to; required unless `absent`
 #   * `selinux_mlsrange`: the MLS range. If unset, the mapping gets the
-#     SELinux user's default range, replacing any existing range. Use the untranslated form (`s0-s0:c0.c1023`, not
-#     `SystemLow-SystemHigh`), since `vox_selinux` compares the raw value.
+#     SELinux user's default range, replacing any existing range. Use the
+#     untranslated form (`s0-s0:c0.c1023`, not `SystemLow-SystemHigh`),
+#     since `vox_selinux` compares the raw value.
 #   * `force`: allow removing the `__default__` or `root` mapping
 #
 #   The `seuser` and `mls_range` keys of this module's former `selinux_login`
 #   type are deprecated. They still work, with a warning, and are translated
-#   to `selinux_user` and `selinux_mlsrange`. New code should declare
-#   `vox_selinux::login` directly.
+#   to `selinux_user` and `selinux_mlsrange`. When an entry sets both
+#   spellings, for example from different Hiera layers, the new key wins.
+#   New code should declare `vox_selinux::login` directly.
 #
 #   Changing the `__default__` or `root` mapping requests a relabel at the
 #   next boot (`/.autorelabel`).
