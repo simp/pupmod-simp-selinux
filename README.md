@@ -48,6 +48,25 @@ Manages the following:
 
     include 'selinux'
 
+### Enabling SELinux on a host where it is disabled
+
+A host that boots with SELinux disabled (`selinux=0` on the kernel command
+line, or `SELINUX=disabled` in `/etc/selinux/config`) has an unlabeled
+filesystem, and booting it straight into enforcing mode stops systemd from
+starting. When SELinux is disabled and `selinux::ensure` enables it, this
+module:
+
+1. sets the host to boot in permissive mode (`SELINUX=permissive`, and
+   `enforcing=0` when `kernel_enforce` is set) and requests a relabel
+   (`/.autorelabel`), whatever `autorelabel` is set to;
+2. after the reboot (and the relabel's own reboot), switches the host to
+   `enforcing` on the next Puppet run, if `selinux::ensure` asks for it.
+
+Facter reports SELinux disabled in most image builds and containers, so images
+built with this module also get `SELINUX=permissive` and `/.autorelabel`. If
+your image tooling labels the filesystem itself, set
+`selinux::permissive_first_boot: false` to write the target state directly.
+
 ### SELinux login mappings
 
 `selinux::login_resources` declares a `vox_selinux::login` resource for each
@@ -100,9 +119,10 @@ fails to compile with a duplicate declaration error.
   `vox_selinux::config::mode` or `vox_selinux::config::type` in Hiera) now
   fails compilation, even to a value that matches this module's. They make
   `vox_selinux` edit the `/etc/selinux/config` settings and running mode that
-  this module manages, and the two can undo each other's changes. Remove them and use `selinux::ensure` (for `vox_selinux::mode`)
-  and `selinux::mode` (for `vox_selinux::type`) instead. `selinux::mode`
-  accepts `targeted` and `mls`; `vox_selinux`'s `minimum` has no equivalent.
+  this module manages, and the two can undo each other's changes. Remove them
+  and use `selinux::ensure` (for `vox_selinux::mode`) and `selinux::mode` (for
+  `vox_selinux::type`) instead. `selinux::mode` accepts `targeted` and `mls`;
+  `vox_selinux`'s `minimum` has no equivalent.
 
 ## Reference
 

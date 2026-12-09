@@ -214,13 +214,13 @@ describe 'selinux' do
       context 'with vox_selinux::mode set' do
         let(:pre_condition) { "class { 'vox_selinux': mode => 'permissive' }" }
 
-        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::mode is set \('permissive'\), which conflicts with the selinux class.*selinux::ensure}) }
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::mode is set \('permissive'\). It conflicts with the selinux class.*selinux::ensure}) }
       end
 
       context 'with vox_selinux::type set' do
         let(:pre_condition) { "class { 'vox_selinux': type => 'targeted' }" }
 
-        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::type is set \('targeted'\), which conflicts with the selinux class.*selinux::mode}) }
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::type is set \('targeted'\). It conflicts with the selinux class.*selinux::mode}) }
       end
 
       {
@@ -232,7 +232,7 @@ describe 'selinux' do
         context "with #{key} set in Hiera" do
           let(:facts) { os_facts.merge(custom_hiera: "selinux_#{key.tr(':', '_')}") }
 
-          it { is_expected.to compile.and_raise_error(%r{is set \('#{value}'\), which conflicts with the selinux class.*#{replacement}}) }
+          it { is_expected.to compile.and_raise_error(%r{is set \('#{value}'\). It conflicts with the selinux class.*#{replacement}}) }
         end
       end
 
@@ -246,6 +246,57 @@ describe 'selinux' do
         let(:params) { { manage_utils_package: false } }
 
         it { is_expected.not_to contain_package('checkpolicy') }
+      end
+
+      context 'when enabling SELinux on a host where it is disabled' do
+        let(:facts) { mock_selinux_false_facts(Marshal.load(Marshal.dump(os_facts))) }
+
+        context 'with ensure => enforcing' do
+          let(:params) { { ensure: 'enforcing' } }
+
+          it { is_expected.to compile.with_all_deps }
+          it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(ensure: 'enforcing', autorelabel: false, relabel_on_enable: true) }
+          it { is_expected.not_to create_kernel_parameter('enforcing') }
+        end
+
+        context 'with ensure => permissive' do
+          let(:params) { { ensure: 'permissive' } }
+
+          it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
+        end
+
+        context 'with permissive_first_boot => false' do
+          let(:params) { { ensure: 'enforcing', kernel_enforce: true, permissive_first_boot: false } }
+
+          it { is_expected.to compile.with_all_deps }
+          it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=enforcing$}) }
+          it { is_expected.to create_kernel_parameter('enforcing').with_value('1') }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: false) }
+        end
+
+        context 'with autorelabel => true' do
+          let(:params) { { ensure: 'enforcing', autorelabel: true } }
+
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: true, relabel_on_enable: true) }
+        end
+
+        context 'with ensure => disabled' do
+          let(:params) { { ensure: 'disabled' } }
+
+          it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=disabled$}) }
+          it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
+        end
+      end
+
+      context 'when SELinux is already enabled' do
+        let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+        let(:params) { { ensure: 'enforcing', kernel_enforce: true } }
+
+        it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=enforcing$}) }
+        it { is_expected.to create_kernel_parameter('enforcing').with_value(1) }
+        it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
       end
 
       context 'modifying kernel state' do
@@ -347,9 +398,12 @@ describe 'selinux' do
               }
             end
 
+            # The filesystem is unlabeled, so the first boot must be permissive
             it { is_expected.to compile.with_all_deps }
             it { is_expected.to create_kernel_parameter('selinux').with_value(1).that_notifies('Reboot_notify[selinux]') }
-            it { is_expected.to create_kernel_parameter('enforcing').with_value(1).that_notifies('Reboot_notify[selinux]') }
+            it { is_expected.to create_kernel_parameter('enforcing').with_value(0).that_notifies('Reboot_notify[selinux]') }
+            it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
+            it { is_expected.to create_selinux_state('set_selinux_state').with(ensure: 'enforcing', autorelabel: false, relabel_on_enable: true) }
           end
           context 'ensure -> true' do
             let(:facts) do
@@ -366,7 +420,9 @@ describe 'selinux' do
 
             it { is_expected.to compile.with_all_deps }
             it { is_expected.to create_kernel_parameter('selinux').with_value(1).that_notifies('Reboot_notify[selinux]') }
-            it { is_expected.to create_kernel_parameter('enforcing').with_value(1).that_notifies('Reboot_notify[selinux]') }
+            it { is_expected.to create_kernel_parameter('enforcing').with_value(0).that_notifies('Reboot_notify[selinux]') }
+            it { is_expected.to create_file('/etc/selinux/config').with_content(%r{^SELINUX=permissive$}) }
+            it { is_expected.to create_selinux_state('set_selinux_state').with(autorelabel: false, relabel_on_enable: true) }
           end
           context 'ensure -> permissive' do
             let(:facts) do

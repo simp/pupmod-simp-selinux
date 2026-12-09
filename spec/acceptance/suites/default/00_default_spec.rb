@@ -119,6 +119,31 @@ describe 'selinux class' do
         expect(status.output).to include('Disabled')
       end
 
+      it 'requests a relabel and boots permissive first' do
+        expect(on(host, 'test -f /.autorelabel', accept_all_exit_codes: true).exit_code).to eq(0)
+
+        result = on(host, %(source /etc/selinux/config && echo $SELINUX))
+        expect(result.output.strip).to eq 'permissive'
+
+        host.reboot
+
+        status = on(host, 'getenforce')
+        expect(status.output).to include('Permissive')
+
+        # The relabel ran (it removes /.autorelabel when it finishes)
+        expect(on(host, 'test -f /.autorelabel', accept_all_exit_codes: true).exit_code).not_to eq(0)
+      end
+
+      it 'is enforcing after the next run' do
+        apply_manifest_on(host, manifest, catch_failures: true)
+
+        status = on(host, 'getenforce')
+        expect(status.output).to include('Enforcing')
+
+        result = on(host, %(source /etc/selinux/config && echo $SELINUX))
+        expect(result.output.strip).to eq 'enforcing'
+      end
+
       it 'is enforcing after reboot' do
         host.reboot
 
@@ -126,10 +151,10 @@ describe 'selinux class' do
         expect(status.output).to include('Enforcing')
       end
 
-      it 'is idempotent at the second run' do
-        # There is an selinux context switch on /etc/selinux/config that needs
-        # to happen
-        apply_manifest_on(host, manifest, catch_failures: true)
+      # No converging run first: /etc/selinux/config was labeled by the relabel
+      # during the permissive boot, and rewritten with SELinux enabled in the
+      # enforcing run, so its context is already what Puppet expects.
+      it 'is idempotent' do
         apply_manifest_on(host, manifest, catch_changes: true)
       end
     end

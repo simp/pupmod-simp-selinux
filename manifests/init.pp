@@ -17,7 +17,24 @@
 #   Note, it is quite possible that `mls` will render your system inoperable.
 #   Use this instead of `vox_selinux::type`.
 #
-# @param autorelabel Automatically relabel the filesystem if needed
+# @param autorelabel
+#   Also request a relabel (`/.autorelabel`) when switching from permissive to
+#   enforcing. Enabling SELinux from the disabled state always requests one
+#   unless `permissive_first_boot` is `false`; see that parameter.
+#
+# @param permissive_first_boot
+#   When SELinux is disabled on the running system and `ensure` enables it,
+#   boot in permissive mode first (`SELINUX=permissive`, and `enforcing=0`
+#   with `kernel_enforce`) and request a relabel, whatever `autorelabel` is set
+#   to. Booting an unlabeled filesystem in enforcing mode leaves the host
+#   unable to start. Once the host reports SELinux enabled, the next run
+#   switches it to `enforcing`.
+#
+#   Set to `false` to write the target state directly with no forced relabel,
+#   for example in an image build whose tooling labels the filesystem itself.
+#   Facter reports SELinux disabled in most image builds and containers, so
+#   with the default those images ship with `SELINUX=permissive` and
+#   `/.autorelabel`.
 #
 # @param manage_utils_package
 #   If true, ensure policycoreutils-python is installed. This is a supplemental
@@ -98,6 +115,7 @@ class selinux (
   Selinux::State         $ensure                      = 'enforcing',
   Boolean                $kernel_enforce              = false,
   Boolean                $autorelabel                 = false,
+  Boolean                $permissive_first_boot       = true,
   Boolean                $manage_utils_package        = true,
   String                 $package_ensure              = simplib::lookup('simp_options::package_ensure', { 'default_value' => 'present' }),
   Enum['targeted','mls'] $mode                        = 'targeted',
@@ -121,10 +139,10 @@ class selinux (
   # vox_selinux passes undef through when its own parameter is unset, so
   # vox_selinux::config::mode and ::type can also be set in Hiera directly.
   if $vox_selinux::config::mode =~ NotUndef {
-    fail("selinux: vox_selinux::mode or vox_selinux::config::mode is set ('${vox_selinux::config::mode}'), which conflicts with the selinux class, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
+    fail("selinux: vox_selinux::mode or vox_selinux::config::mode is set ('${vox_selinux::config::mode}'). It conflicts with the selinux class, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
   }
   if $vox_selinux::config::type =~ NotUndef {
-    fail("selinux: vox_selinux::type or vox_selinux::config::type is set ('${vox_selinux::config::type}'), which conflicts with the selinux class, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
+    fail("selinux: vox_selinux::type or vox_selinux::config::type is set ('${vox_selinux::config::type}'). It conflicts with the selinux class, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
   }
 
   Class['selinux::install']
