@@ -31,10 +31,11 @@
 ### <a name="selinux"></a>`selinux`
 
 This class manages `/etc/selinux/config` and the running SELinux mode, so
-`vox_selinux::mode` and `vox_selinux::type` must not be set alongside it:
-`vox_selinux` would edit the same settings, and each run would undo the
-other's changes. Compilation fails if either is set. Use `ensure` and
-`mode` instead.
+`vox_selinux::mode` and `vox_selinux::type` (or `vox_selinux::config::mode`
+and `vox_selinux::config::type`) must not be set alongside it: `vox_selinux`
+would edit the same settings, and the two can undo each other's changes.
+Compilation fails if any of them is set, even to a matching value. Use
+`ensure` and `mode` instead.
 
 #### Parameters
 
