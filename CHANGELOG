@@ -1,3 +1,24 @@
+* Tue Dec 08 2026 Mike Riddle <mike@sicura.us> - 5.0.0
+- BREAKING: Remove the `selinux_login` type and provider. They collided with
+  the `selinux_login` type in `simp/vox_selinux` 6.x, so no `selinux_login`
+  resource could compile or apply. Declare `vox_selinux::login` instead.
+- BREAKING: Require `simp/vox_selinux` >= 6.0.0
+- `selinux::login_resources` entries are now declared as `vox_selinux::login`
+  resources and accept its `selinux_user` and `selinux_mlsrange` keys
+- Deprecate the `seuser` and `mls_range` keys of `selinux::login_resources`;
+  they are translated to `selinux_user` and `selinux_mlsrange` with a
+  deprecation warning. When an entry sets both spellings, the new key wins
+- BREAKING: `selinux::login_resources` entries must set an SELinux user
+  unless `ensure` is `absent`, and MLS ranges must use the untranslated form
+  (`s0-s0:c0.c1023`, not `SystemLow-SystemHigh`)
+- BREAKING: An entry without `selinux_mlsrange` (or `mls_range`) sets the
+  mapping to the SELinux user's default MLS range, where the old type left an
+  existing mapping's range alone
+- BREAKING: `selinux::login_resources` entries accept only `ensure`,
+  `selinux_user`, `selinux_mlsrange`, `seuser`, `mls_range` and `force`.
+  Metaparameters such as `require` or `notify`, which `create_resources()`
+  used to pass through, now fail compilation
+
 * Thu Oct 08 2026 Steven Pritchard <steve@sicura.us> - 4.1.0
 - Add support for OpenVox 9
 - Update metadata.json dependency ranges from the Forge

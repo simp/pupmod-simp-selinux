@@ -41,8 +41,28 @@
 # @param package_ensure The ensure status of packages to be installed
 #
 # @param login_resources
-#   A hash of resources that should be created on the system as expected by
-#   `create_resources()` called on the `selinux_login` type
+#   SELinux login mappings to manage, keyed by Linux user or `%`-prefixed
+#   group. Each entry is declared as a `vox_selinux::login` resource; see
+#   `Selinux::LoginResource` for its options:
+#
+#   * `ensure`: `present` (the default) or `absent`
+#   * `selinux_user`: the SELinux user to map to; required unless `absent`
+#   * `selinux_mlsrange`: the MLS range. If unset, the mapping gets the
+#     SELinux user's default range, replacing any existing range. Use the
+#     untranslated form (`s0-s0:c0.c1023`, not `SystemLow-SystemHigh`),
+#     since `vox_selinux` compares the raw value.
+#   * `force`: allow removing the `__default__` or `root` mapping
+#
+#   The `seuser` and `mls_range` keys of this module's former `selinux_login`
+#   type are deprecated. They still work, with a warning, and are translated
+#   to `selinux_user` and `selinux_mlsrange`. When an entry sets both
+#   spellings, for example from different Hiera layers, the new key wins.
+#   New code should declare `vox_selinux::login` directly.
+#
+#   Changing the `__default__` or `root` mapping requests a relabel at the
+#   next boot (`/.autorelabel`).
+#
+#   Entries are only managed while SELinux is not disabled.
 #
 #   A deep merge strategy is used when performing APL lookups on this value by
 #   default.
@@ -51,13 +71,11 @@
 #     ---
 #     selinux::login_resources:
 #       "__default__":
-#         seuser: user_u
-#         mls_range: s0
+#         selinux_user: user_u
+#         selinux_mlsrange: s0
 #       "%admins":
-#         seuser: staff_u
-#         # This only works if you enable mcstransd
-#         # using selinux::manage_mcstrans_service: true
-#         mls_range: "SystemLow-SystemHigh"
+#         selinux_user: staff_u
+#         selinux_mlsrange: "s0-s0:c0.c1023"
 #
 class selinux (
   # defaults are in module data
@@ -74,7 +92,7 @@ class selinux (
   Boolean                $manage_utils_package        = true,
   String                 $package_ensure              = simplib::lookup('simp_options::package_ensure', { 'default_value' => 'present' }),
   Enum['targeted','mls'] $mode                        = 'targeted',
-  Optional[Hash]         $login_resources             = undef
+  Optional[Hash[String[1], Selinux::LoginResource]] $login_resources = undef
 ) {
   $state = $ensure ? {
     true    => 'enforcing',
@@ -93,7 +111,9 @@ class selinux (
 
   if $login_resources {
     if $facts['os']['selinux']['current_mode'] and ($facts['os']['selinux']['current_mode'] != 'disabled') {
-      create_resources('selinux_login', $login_resources)
+      $login_resources.each |$login, $options| {
+        selinux::login { $login: options => $options }
+      }
     }
   }
 }

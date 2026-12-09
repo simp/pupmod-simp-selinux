@@ -382,12 +382,14 @@ describe 'selinux' do
           {
             login_resources: {
               '__default__' => {
-                'seuser'    => 'user_u',
-                'mls_range' => 'SystemLow',
+                'selinux_user'     => 'user_u',
+                'selinux_mlsrange' => 's0',
               },
-              'vagrant'     => {
-                'seuser'    => 'staff_u',
-                'mls_range' => 'SystemLow-SystemHigh',
+              '%admins' => {
+                'selinux_user' => 'staff_u',
+              },
+              'olduser' => {
+                'ensure' => 'absent',
               },
             },
           }
@@ -395,14 +397,14 @@ describe 'selinux' do
 
         context 'when selinux disabled' do
           let(:facts) do
-            os_facts = os_facts.dup
-            os_facts[:selinux_current_mode] = 'disabled'
+            os_facts = Marshal.load(Marshal.dump(super()))
+            os_facts[:os][:selinux][:current_mode] = 'disabled'
             os_facts
           end
 
           it { is_expected.to compile.with_all_deps }
-          it { is_expected.not_to create_selinux_login('__default__') }
-          it { is_expected.not_to create_selinux_login('vagrant') }
+          it { is_expected.not_to contain_selinux__login('__default__') }
+          it { is_expected.not_to contain_vox_selinux__login('selinux::login __default__') }
         end
 
         context 'when selinux is not disabled' do
@@ -414,14 +416,123 @@ describe 'selinux' do
 
           it { is_expected.to compile.with_all_deps }
           it {
-            is_expected.to create_selinux_login('__default__')
-              .with_seuser('user_u').with_mls_range('SystemLow')
+            is_expected.to contain_vox_selinux__login('selinux::login __default__').with(
+              ensure: 'present',
+              selinux_login_name: '__default__',
+              selinux_user: 'user_u',
+              selinux_mlsrange: 's0',
+            )
           }
+          it {
+            is_expected.to contain_exec('selinux::login __default__ autorelabel')
+              .with_refreshonly(true)
+              .that_subscribes_to('Vox_selinux::Login[selinux::login __default__]')
+          }
+          it { is_expected.to contain_selinux_login('__default__').with_selinux_user('user_u') }
 
           it {
-            is_expected.to create_selinux_login('vagrant')
-              .with_seuser('staff_u').with_mls_range('SystemLow-SystemHigh')
+            is_expected.to contain_vox_selinux__login('selinux::login %admins').with(
+              ensure: 'present',
+              selinux_login_name: '%admins',
+              selinux_user: 'staff_u',
+              selinux_mlsrange: nil,
+            )
           }
+          it { is_expected.not_to contain_exec('selinux::login %admins autorelabel') }
+
+          it {
+            is_expected.to contain_exec('selinux::login olduser remove').with(
+              command: 'semanage login -d olduser',
+              onlyif: "semanage login -l -C -n | awk '{ print $1 }' | grep -qxF -- olduser",
+            )
+          }
+          it { is_expected.not_to contain_selinux_login('olduser') }
+          it { is_expected.not_to contain_vox_selinux__login('selinux::login olduser') }
+        end
+
+        context 'with the deprecated selinux_login keys' do
+          let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+          let(:params) do
+            {
+              login_resources: {
+                'vagrant' => {
+                  'seuser'    => 'staff_u',
+                  'mls_range' => 's0-s0:c0.c1023',
+                },
+              },
+            }
+          end
+
+          it { is_expected.to compile.with_all_deps }
+          it {
+            is_expected.to contain_vox_selinux__login('selinux::login vagrant').with(
+              selinux_login_name: 'vagrant',
+              selinux_user: 'staff_u',
+              selinux_mlsrange: 's0-s0:c0.c1023',
+            )
+          }
+        end
+
+        context 'with both the deprecated and new keys' do
+          let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+          let(:params) do
+            {
+              login_resources: {
+                'vagrant' => {
+                  'seuser'           => 'user_u',
+                  'selinux_user'     => 'staff_u',
+                  'mls_range'        => 's0',
+                  'selinux_mlsrange' => 's0-s0:c0.c1023',
+                },
+              },
+            }
+          end
+
+          it { is_expected.to compile.with_all_deps }
+          it {
+            is_expected.to contain_vox_selinux__login('selinux::login vagrant').with(
+              selinux_user: 'staff_u',
+              selinux_mlsrange: 's0-s0:c0.c1023',
+            )
+          }
+        end
+
+        context 'without an SELinux user' do
+          let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+          let(:params) do
+            { login_resources: { 'vagrant' => { 'selinux_mlsrange' => 's0' } } }
+          end
+
+          it { is_expected.to compile.and_raise_error(%r{'selinux_user' is required}) }
+        end
+
+        context 'with an unknown key' do
+          let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+          let(:params) do
+            { login_resources: { 'vagrant' => { 'selinux_usr' => 'staff_u' } } }
+          end
+
+          it { is_expected.to compile.and_raise_error(%r{unrecognized key 'selinux_usr'}) }
+        end
+
+        context 'when removing __default__' do
+          let(:facts) { mock_selinux_enforcing_facts(Marshal.load(Marshal.dump(os_facts))) }
+
+          context 'without force' do
+            let(:params) { { login_resources: { '__default__' => { 'ensure' => 'absent' } } } }
+
+            it { is_expected.to compile.and_raise_error(%r{refusing to remove potentially unsafe entry}) }
+          end
+
+          context 'with force' do
+            let(:params) { { login_resources: { '__default__' => { 'ensure' => 'absent', 'force' => true } } } }
+
+            it { is_expected.to contain_exec('selinux::login __default__ remove') }
+            it {
+              is_expected.to contain_exec('selinux::login __default__ autorelabel')
+                .that_subscribes_to('Exec[selinux::login __default__ remove]')
+            }
+          end
         end
       end
     end
