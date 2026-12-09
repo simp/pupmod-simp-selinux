@@ -62,6 +62,12 @@ selinux::login_resources:
 
 New code can declare `vox_selinux::login` directly instead.
 
+Manage each login in only one place. `selinux::login_resources` and
+`vox_selinux::login` (declared directly, through the `vox_selinux::login`
+Hash parameter, or by another module) each declare a `selinux_login`
+resource named after the login, so listing the same login in two places
+fails to compile with a duplicate declaration error.
+
 ## Breaking changes in 5.0.0
 
 * The `selinux_login` type and provider are gone. `simp/vox_selinux` 6.x ships
