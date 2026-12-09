@@ -211,6 +211,37 @@ describe 'selinux' do
         }
       end
 
+      context 'with vox_selinux::mode set' do
+        let(:pre_condition) { "class { 'vox_selinux': mode => 'permissive' }" }
+
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::mode is set \('permissive'\), which conflicts with the selinux class.*selinux::ensure}) }
+      end
+
+      context 'with vox_selinux::type set' do
+        let(:pre_condition) { "class { 'vox_selinux': type => 'targeted' }" }
+
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::config::type is set \('targeted'\), which conflicts with the selinux class.*selinux::mode}) }
+      end
+
+      {
+        'vox_selinux::mode'         => ['permissive', 'selinux::ensure'],
+        'vox_selinux::config::mode' => ['permissive', 'selinux::ensure'],
+        'vox_selinux::type'         => ['mls', 'selinux::mode'],
+        'vox_selinux::config::type' => ['minimum', 'selinux::mode'],
+      }.each do |key, (value, replacement)|
+        context "with #{key} set in Hiera" do
+          let(:facts) { os_facts.merge(custom_hiera: "selinux_#{key.tr(':', '_')}") }
+
+          it { is_expected.to compile.and_raise_error(%r{is set \('#{value}'\), which conflicts with the selinux class.*#{replacement}}) }
+        end
+      end
+
+      context 'with vox_selinux declared with its other parameters' do
+        let(:pre_condition) { "class { 'vox_selinux': manage_auditd_package => true }" }
+
+        it { is_expected.to compile.with_all_deps }
+      end
+
       context 'with manage_utils_package => false' do
         let(:params) { { manage_utils_package: false } }
 

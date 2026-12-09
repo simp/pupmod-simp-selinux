@@ -1,12 +1,21 @@
 # @summary Manage active SELinux state and state after a reboot
 #
+# This class manages `/etc/selinux/config` and the running SELinux mode, so
+# `vox_selinux::mode` and `vox_selinux::type` (or `vox_selinux::config::mode`
+# and `vox_selinux::config::type`) must not be set alongside it: `vox_selinux`
+# would edit the same settings, and the two can undo each other's changes.
+# Compilation fails if any of them is set, even to a matching value. Use
+# `ensure` and `mode` instead.
+#
 # @param ensure
 #   The state that SELinux should be in.
 #   Since you are calling this class, we assume that you want to enforce.
+#   Use this instead of `vox_selinux::mode`.
 #
 # @param mode
 #   The SELinux type you want to enforce.
 #   Note, it is quite possible that `mls` will render your system inoperable.
+#   Use this instead of `vox_selinux::type`.
 #
 # @param autorelabel Automatically relabel the filesystem if needed
 #
@@ -37,7 +46,7 @@
 #
 # @param kernel_enforce
 #   Add the SELinux settings to the default kernel settings.
-
+#
 # @param package_ensure The ensure status of packages to be installed
 #
 # @param login_resources
@@ -104,6 +113,19 @@ class selinux (
   contain 'selinux::config'
   contain 'selinux::service'
   contain 'vox_selinux'
+
+  # vox_selinux::config edits SELINUX= and SELINUXTYPE= in /etc/selinux/config
+  # with file_line, and runs setenforce, when its mode or type is set.
+  # selinux::config manages the same file and state, so the two can undo each
+  # other's changes. Check vox_selinux::config rather than vox_selinux:
+  # vox_selinux passes undef through when its own parameter is unset, so
+  # vox_selinux::config::mode and ::type can also be set in Hiera directly.
+  if $vox_selinux::config::mode =~ NotUndef {
+    fail("selinux: vox_selinux::mode or vox_selinux::config::mode is set ('${vox_selinux::config::mode}'), which conflicts with the selinux class, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
+  }
+  if $vox_selinux::config::type =~ NotUndef {
+    fail("selinux: vox_selinux::type or vox_selinux::config::type is set ('${vox_selinux::config::type}'), which conflicts with the selinux class, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
+  }
 
   Class['selinux::install']
   -> Class['selinux::config']

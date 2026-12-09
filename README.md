@@ -96,6 +96,13 @@ fails to compile with a duplicate declaration error.
 * MLS ranges must be written untranslated (`s0-s0:c0.c1023`), not as
   `mcstrans` names (`SystemLow-SystemHigh`), or the mapping is changed on
   every run.
+* Setting `vox_selinux::mode` or `vox_selinux::type` (or
+  `vox_selinux::config::mode` or `vox_selinux::config::type` in Hiera) now
+  fails compilation, even to a value that matches this module's. They make
+  `vox_selinux` edit the `/etc/selinux/config` settings and running mode that
+  this module manages, and the two can undo each other's changes. Remove them and use `selinux::ensure` (for `vox_selinux::mode`)
+  and `selinux::mode` (for `vox_selinux::type`) instead. `selinux::mode`
+  accepts `targeted` and `mls`; `vox_selinux`'s `minimum` has no equivalent.
 
 ## Reference
 
