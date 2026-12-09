@@ -82,6 +82,12 @@ Data type: `Boolean`
 
 Automatically relabel the filesystem if needed
 
+When SELinux is disabled on the running system and `ensure` enables it,
+a relabel is always requested, whatever this is set to, and the host is
+set to boot in permissive mode first. Booting an unlabeled filesystem in
+enforcing mode leaves the host unable to start. Once the host reports
+SELinux enabled, the next run switches it to `enforcing`.
+
 Default value: `false`
 
 ##### <a name="-selinux--manage_utils_package"></a>`manage_utils_package`

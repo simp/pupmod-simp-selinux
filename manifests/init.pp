@@ -19,6 +19,12 @@
 #
 # @param autorelabel Automatically relabel the filesystem if needed
 #
+#   When SELinux is disabled on the running system and `ensure` enables it,
+#   a relabel is always requested, whatever this is set to, and the host is
+#   set to boot in permissive mode first. Booting an unlabeled filesystem in
+#   enforcing mode leaves the host unable to start. Once the host reports
+#   SELinux enabled, the next run switches it to `enforcing`.
+#
 # @param manage_utils_package
 #   If true, ensure policycoreutils-python is installed. This is a supplemental
 #   package that is required by semanage.
@@ -121,10 +127,10 @@ class selinux (
   # vox_selinux passes undef through when its own parameter is unset, so
   # vox_selinux::config::mode and ::type can also be set in Hiera directly.
   if $vox_selinux::config::mode =~ NotUndef {
-    fail("selinux: vox_selinux::mode or vox_selinux::config::mode is set ('${vox_selinux::config::mode}'), which conflicts with the selinux class, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
+    fail("selinux: vox_selinux::mode or vox_selinux::config::mode is set ('${vox_selinux::config::mode}'). It conflicts with the selinux class, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
   }
   if $vox_selinux::config::type =~ NotUndef {
-    fail("selinux: vox_selinux::type or vox_selinux::config::type is set ('${vox_selinux::config::type}'), which conflicts with the selinux class, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
+    fail("selinux: vox_selinux::type or vox_selinux::config::type is set ('${vox_selinux::config::type}'). It conflicts with the selinux class, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
   }
 
   Class['selinux::install']
