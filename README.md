@@ -81,6 +81,9 @@ New code can declare `vox_selinux::login` directly instead.
   warning.
 * Every present entry must set an SELinux user; an entry that only changed
   the MLS range of an existing mapping now fails to compile.
+* An entry without `selinux_mlsrange` (or `mls_range`) sets the mapping to the
+  SELinux user's default MLS range. The old type left an existing mapping's
+  range alone.
 * MLS ranges must be written untranslated (`s0-s0:c0.c1023`), not as
   `mcstrans` names (`SystemLow-SystemHigh`), or the mapping is changed on
   every run.

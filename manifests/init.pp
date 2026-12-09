@@ -47,8 +47,8 @@
 #
 #   * `ensure`: `present` (the default) or `absent`
 #   * `selinux_user`: the SELinux user to map to; required unless `absent`
-#   * `selinux_mlsrange`: the MLS range; the SELinux user's default range if
-#     unset. Use the untranslated form (`s0-s0:c0.c1023`, not
+#   * `selinux_mlsrange`: the MLS range. If unset, the mapping gets the
+#     SELinux user's default range, replacing any existing range. Use the untranslated form (`s0-s0:c0.c1023`, not
 #     `SystemLow-SystemHigh`), since `vox_selinux` compares the raw value.
 #   * `force`: allow removing the `__default__` or `root` mapping
 #
