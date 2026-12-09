@@ -41,21 +41,40 @@ define selinux::login (
     fail("selinux::login_resources['${login}']: 'selinux_user' is required")
   }
 
-  vox_selinux::login { "selinux::login ${login}":
-    ensure             => $_ensure,
-    selinux_login_name => $login,
-    # vox_selinux::login requires a user even for removal, where it is unused
-    selinux_user       => pick($_selinux_user, 'user_u'),
-    selinux_mlsrange   => $_selinux_mlsrange,
+  if $_ensure == 'present' {
+    vox_selinux::login { "selinux::login ${login}":
+      ensure             => 'present',
+      selinux_login_name => $login,
+      selinux_user       => $_selinux_user,
+      selinux_mlsrange   => $_selinux_mlsrange,
+    }
+
+    $_mapping = Vox_selinux::Login["selinux::login ${login}"]
+  } elsif $facts['os']['selinux']['enabled'] {
+    # vox_selinux::login requires selinux_user even for removal. Its provider
+    # resets the removal of a mapping the policy defines (`__default__`,
+    # `root`) to `present` once the local entry is gone, and would then apply
+    # that user. Declare the type without one, with vox_selinux::login's
+    # ordering for removal, so nothing is applied.
+    selinux_login { $login:
+      ensure             => 'absent',
+      selinux_login_name => $login,
+      require            => Class['vox_selinux::config'],
+      before             => Anchor['vox_selinux::module pre'],
+    }
+
+    $_mapping = Selinux_login[$login]
+  } else {
+    $_mapping = undef
   }
 
   # Changing these mappings is cause to relabel everything at the next boot
-  if $login in ['__default__', 'root'] {
+  if $_mapping and $login in ['__default__', 'root'] {
     exec { "selinux::login ${login} autorelabel":
       command     => 'touch /.autorelabel',
       path        => ['/usr/bin', '/bin'],
       refreshonly => true,
-      subscribe   => Vox_selinux::Login["selinux::login ${login}"],
+      subscribe   => $_mapping,
     }
   }
 }

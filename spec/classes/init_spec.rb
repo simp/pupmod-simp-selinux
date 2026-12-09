@@ -441,11 +441,13 @@ describe 'selinux' do
           it { is_expected.not_to contain_exec('selinux::login %admins autorelabel') }
 
           it {
-            is_expected.to contain_vox_selinux__login('selinux::login olduser').with(
+            is_expected.to contain_selinux_login('olduser').with(
               ensure: 'absent',
               selinux_login_name: 'olduser',
+              selinux_user: nil,
             )
           }
+          it { is_expected.not_to contain_vox_selinux__login('selinux::login olduser') }
         end
 
         context 'with the deprecated selinux_login keys' do
@@ -510,7 +512,11 @@ describe 'selinux' do
           context 'with force' do
             let(:params) { { login_resources: { '__default__' => { 'ensure' => 'absent', 'force' => true } } } }
 
-            it { is_expected.to contain_vox_selinux__login('selinux::login __default__').with_ensure('absent') }
+            it { is_expected.to contain_selinux_login('__default__').with(ensure: 'absent', selinux_user: nil) }
+            it {
+              is_expected.to contain_exec('selinux::login __default__ autorelabel')
+                .that_subscribes_to('Selinux_login[__default__]')
+            }
           end
         end
       end

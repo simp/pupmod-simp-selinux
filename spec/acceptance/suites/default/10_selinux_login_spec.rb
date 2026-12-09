@@ -93,6 +93,11 @@ describe 'selinux_login' do
         it 'is idempotent' do
           apply_manifest_on(host, manifest, catch_changes: true)
         end
+
+        it 'leaves the policy mapping in place' do
+          logins = on(host, 'semanage login -l -n').stdout
+          expect(logins).to match(%r{^__default__\s+unconfined_u\s})
+        end
       end
     end
   end
