@@ -1,12 +1,20 @@
 # @summary Manage active SELinux state and state after a reboot
 #
+# This class manages `/etc/selinux/config` and the running SELinux mode, so
+# `vox_selinux::mode` and `vox_selinux::type` must not be set alongside it:
+# `vox_selinux` would edit the same settings, and each run would undo the
+# other's changes. Compilation fails if either is set. Use `ensure` and
+# `mode` instead.
+#
 # @param ensure
 #   The state that SELinux should be in.
 #   Since you are calling this class, we assume that you want to enforce.
+#   Use this instead of `vox_selinux::mode`.
 #
 # @param mode
 #   The SELinux type you want to enforce.
 #   Note, it is quite possible that `mls` will render your system inoperable.
+#   Use this instead of `vox_selinux::type`.
 #
 # @param autorelabel Automatically relabel the filesystem if needed
 #
@@ -37,7 +45,7 @@
 #
 # @param kernel_enforce
 #   Add the SELinux settings to the default kernel settings.
-
+#
 # @param package_ensure The ensure status of packages to be installed
 #
 # @param login_resources
@@ -104,6 +112,16 @@ class selinux (
   contain 'selinux::config'
   contain 'selinux::service'
   contain 'vox_selinux'
+
+  # vox_selinux::config edits SELINUX= and SELINUXTYPE= in /etc/selinux/config
+  # with file_line, and runs setenforce, when these are set. selinux::config
+  # manages the same file and state, so the two would undo each other.
+  if $vox_selinux::mode =~ NotUndef {
+    fail("selinux: vox_selinux::mode ('${vox_selinux::mode}') conflicts with selinux::config, which manages /etc/selinux/config and the running SELinux mode. Unset it and use selinux::ensure instead.")
+  }
+  if $vox_selinux::type =~ NotUndef {
+    fail("selinux: vox_selinux::type ('${vox_selinux::type}') conflicts with selinux::config, which manages /etc/selinux/config. Unset it and use selinux::mode instead.")
+  }
 
   Class['selinux::install']
   -> Class['selinux::config']

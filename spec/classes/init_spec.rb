@@ -211,6 +211,24 @@ describe 'selinux' do
         }
       end
 
+      context 'with vox_selinux::mode set' do
+        let(:pre_condition) { "class { 'vox_selinux': mode => 'permissive' }" }
+
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::mode \('permissive'\) conflicts with selinux::config.*selinux::ensure}) }
+      end
+
+      context 'with vox_selinux::type set' do
+        let(:pre_condition) { "class { 'vox_selinux': type => 'targeted' }" }
+
+        it { is_expected.to compile.and_raise_error(%r{vox_selinux::type \('targeted'\) conflicts with selinux::config.*selinux::mode}) }
+      end
+
+      context 'with vox_selinux declared with its other parameters' do
+        let(:pre_condition) { "class { 'vox_selinux': manage_auditd_package => true }" }
+
+        it { is_expected.to compile.with_all_deps }
+      end
+
       context 'with manage_utils_package => false' do
         let(:params) { { manage_utils_package: false } }
 

@@ -3,6 +3,10 @@
   the `selinux_login` type in `simp/vox_selinux` 6.x, so no `selinux_login`
   resource could compile or apply. Declare `vox_selinux::login` instead.
 - BREAKING: Require `simp/vox_selinux` >= 6.0.0
+- BREAKING: Fail compilation if `vox_selinux::mode` or `vox_selinux::type` is
+  set. `vox_selinux` then edits the same `/etc/selinux/config` settings and
+  running mode that this module manages, so each run undid the other's
+  changes. Use `selinux::ensure` and `selinux::mode` instead
 - `selinux::login_resources` entries are now declared as `vox_selinux::login`
   resources and accept its `selinux_user` and `selinux_mlsrange` keys
 - Deprecate the `seuser` and `mls_range` keys of `selinux::login_resources`;

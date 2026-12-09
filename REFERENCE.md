@@ -6,7 +6,7 @@
 
 ### Classes
 
-* [`selinux`](#selinux)
+* [`selinux`](#selinux): Manage active SELinux state and state after a reboot
 * [`selinux::config`](#selinux--config): Set global SELinux system parameters
 * [`selinux::install`](#selinux--install): Install selinux-related packages not managed by vox_selinux
 * [`selinux::service`](#selinux--service): Ensures mcstrans and restorecond services managed
@@ -30,26 +30,123 @@
 
 ### <a name="selinux"></a>`selinux`
 
-The selinux class.
+This class manages `/etc/selinux/config` and the running SELinux mode, so
+`vox_selinux::mode` and `vox_selinux::type` must not be set alongside it:
+`vox_selinux` would edit the same settings, and each run would undo the
+other's changes. Compilation fails if either is set. Use `ensure` and
+`mode` instead.
 
 #### Parameters
 
 The following parameters are available in the `selinux` class:
 
-* [`package_ensure`](#-selinux--package_ensure)
-* [`login_resources`](#-selinux--login_resources)
+* [`ensure`](#-selinux--ensure)
+* [`mode`](#-selinux--mode)
+* [`autorelabel`](#-selinux--autorelabel)
+* [`manage_utils_package`](#-selinux--manage_utils_package)
 * [`manage_mcstrans_package`](#-selinux--manage_mcstrans_package)
 * [`manage_mcstrans_service`](#-selinux--manage_mcstrans_service)
-* [`mcstrans_package_name`](#-selinux--mcstrans_package_name)
 * [`mcstrans_service_name`](#-selinux--mcstrans_service_name)
+* [`mcstrans_package_name`](#-selinux--mcstrans_package_name)
 * [`manage_restorecond_package`](#-selinux--manage_restorecond_package)
 * [`manage_restorecond_service`](#-selinux--manage_restorecond_service)
 * [`restorecond_package_name`](#-selinux--restorecond_package_name)
-* [`ensure`](#-selinux--ensure)
 * [`kernel_enforce`](#-selinux--kernel_enforce)
-* [`autorelabel`](#-selinux--autorelabel)
-* [`manage_utils_package`](#-selinux--manage_utils_package)
-* [`mode`](#-selinux--mode)
+* [`package_ensure`](#-selinux--package_ensure)
+* [`login_resources`](#-selinux--login_resources)
+
+##### <a name="-selinux--ensure"></a>`ensure`
+
+Data type: `Selinux::State`
+
+The state that SELinux should be in.
+Since you are calling this class, we assume that you want to enforce.
+Use this instead of `vox_selinux::mode`.
+
+Default value: `'enforcing'`
+
+##### <a name="-selinux--mode"></a>`mode`
+
+Data type: `Enum['targeted','mls']`
+
+The SELinux type you want to enforce.
+Note, it is quite possible that `mls` will render your system inoperable.
+Use this instead of `vox_selinux::type`.
+
+Default value: `'targeted'`
+
+##### <a name="-selinux--autorelabel"></a>`autorelabel`
+
+Data type: `Boolean`
+
+Automatically relabel the filesystem if needed
+
+Default value: `false`
+
+##### <a name="-selinux--manage_utils_package"></a>`manage_utils_package`
+
+Data type: `Boolean`
+
+If true, ensure policycoreutils-python is installed. This is a supplemental
+package that is required by semanage.
+
+Default value: `true`
+
+##### <a name="-selinux--manage_mcstrans_package"></a>`manage_mcstrans_package`
+
+Data type: `Boolean`
+
+Manage the `mcstrans` package.
+
+Default value: `false`
+
+##### <a name="-selinux--manage_mcstrans_service"></a>`manage_mcstrans_service`
+
+Data type: `Boolean`
+
+Manage the `mcstrans` service.
+
+Default value: `false`
+
+##### <a name="-selinux--mcstrans_service_name"></a>`mcstrans_service_name`
+
+Data type: `String`
+
+The `mcstrans` service name.
+
+##### <a name="-selinux--mcstrans_package_name"></a>`mcstrans_package_name`
+
+Data type: `String`
+
+The `mcstrans` package name.
+
+Default value: `'mcstrans'`
+
+##### <a name="-selinux--manage_restorecond_package"></a>`manage_restorecond_package`
+
+Data type: `Boolean`
+
+Manage the `restorecond` package.
+
+##### <a name="-selinux--manage_restorecond_service"></a>`manage_restorecond_service`
+
+Data type: `Boolean`
+
+Manage the `restorecond` service.
+
+##### <a name="-selinux--restorecond_package_name"></a>`restorecond_package_name`
+
+Data type: `String`
+
+The `restorecond` package name.
+
+##### <a name="-selinux--kernel_enforce"></a>`kernel_enforce`
+
+Data type: `Boolean`
+
+Add the SELinux settings to the default kernel settings.
+
+Default value: `false`
 
 ##### <a name="-selinux--package_ensure"></a>`package_ensure`
 
@@ -100,94 +197,6 @@ default.
       selinux_mlsrange: "s0-s0:c0.c1023"
 
 Default value: `undef`
-
-##### <a name="-selinux--manage_mcstrans_package"></a>`manage_mcstrans_package`
-
-Data type: `Boolean`
-
-
-
-Default value: `false`
-
-##### <a name="-selinux--manage_mcstrans_service"></a>`manage_mcstrans_service`
-
-Data type: `Boolean`
-
-
-
-Default value: `false`
-
-##### <a name="-selinux--mcstrans_package_name"></a>`mcstrans_package_name`
-
-Data type: `String`
-
-
-
-Default value: `'mcstrans'`
-
-##### <a name="-selinux--mcstrans_service_name"></a>`mcstrans_service_name`
-
-Data type: `String`
-
-
-
-##### <a name="-selinux--manage_restorecond_package"></a>`manage_restorecond_package`
-
-Data type: `Boolean`
-
-
-
-##### <a name="-selinux--manage_restorecond_service"></a>`manage_restorecond_service`
-
-Data type: `Boolean`
-
-
-
-##### <a name="-selinux--restorecond_package_name"></a>`restorecond_package_name`
-
-Data type: `String`
-
-
-
-##### <a name="-selinux--ensure"></a>`ensure`
-
-Data type: `Selinux::State`
-
-
-
-Default value: `'enforcing'`
-
-##### <a name="-selinux--kernel_enforce"></a>`kernel_enforce`
-
-Data type: `Boolean`
-
-
-
-Default value: `false`
-
-##### <a name="-selinux--autorelabel"></a>`autorelabel`
-
-Data type: `Boolean`
-
-
-
-Default value: `false`
-
-##### <a name="-selinux--manage_utils_package"></a>`manage_utils_package`
-
-Data type: `Boolean`
-
-
-
-Default value: `true`
-
-##### <a name="-selinux--mode"></a>`mode`
-
-Data type: `Enum['targeted','mls']`
-
-
-
-Default value: `'targeted'`
 
 ### <a name="selinux--config"></a>`selinux::config`
 
